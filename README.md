@@ -1,8 +1,8 @@
 # EscapeKeyFixed
 
-A [Civilization VII](https://store.steampowered.com/app/1295660/) mod that adds a way to deselect the currently selected unit with Escape, instead of opening the pause menu. In Civilization VI, Escape was used to close submenus, while units were deselected with a left-click on the map. Civilization VII no longer provides a unit deselection action, so this mod maps it to Escape.
+A [Civilization VII](https://store.steampowered.com/app/1295660/) mod that adds a way to deselect the currently selected unit with Escape, instead of opening the pause menu. When a move destination is being selected, Escape cancels the move mode and returns to the selected unit. In Civilization VI, Escape was used to close submenus, while units were deselected with a left-click on the map. Civilization VII no longer provides a unit deselection action, so this mod maps it to Escape.
 
-As of Civilization VII 1.5.0, the game handles Escape natively in panels, menus, and placement modes. This mod only handles unit deselection.
+As of Civilization VII 1.5.0, the game handles Escape natively in panels, menus, and placement modes. This mod handles unit deselection and cancelling move destination selection.
 
 [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3700086996)
 
@@ -22,10 +22,10 @@ Both use the same guard. Escape only deselects the unit when:
 
 1. the event is a finished `keyboard-escape`;
 2. no blocking panel or screen is open (`ContextManager.isEmpty`), so the game's native Escape handling stays in control; passive lens legends such as the settler legend are ignored;
-3. the current interface mode is `INTERFACEMODE_UNIT_SELECTED`;
+3. the current interface mode is `INTERFACEMODE_UNIT_SELECTED` (deselect the unit) or `INTERFACEMODE_MOVE_TO` (cancel the move destination selection and return to the selected unit);
 4. `ContextManager.canOpenPauseMenu()` returns `true`.
 
-When those conditions are met, the mod calls `InterfaceMode.switchToDefault()`, which deselects the unit, and consumes the event so `root-game.js` does not open the pause menu.
+When those conditions are met, the mod calls `InterfaceMode.switchToDefault()` to deselect the unit, or `InterfaceMode.switchTo("INTERFACEMODE_UNIT_SELECTED", ...)` to cancel a move destination. It consumes the event so `root-game.js` does not open the pause menu.
 
 ### Input handler return values
 
@@ -58,6 +58,10 @@ Only the `escape-key-fixed.modinfo` file and the `ui/` directory are required.
 [GNU General Public License v3.0 or later](LICENSE)
 
 ## Changelog
+
+### v2.0.2
+
+- Fixed: Escape now cancels the move destination selection and returns to the selected unit.
 
 ### v2.0.1
 
