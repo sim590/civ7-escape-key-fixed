@@ -21,7 +21,7 @@ The mod uses two complementary mechanisms:
 Both use the same guard. Escape only deselects the unit when:
 
 1. the event is a finished `keyboard-escape`;
-2. no panel or screen is open (`ContextManager.isEmpty`), so the game's native Escape handling stays in control;
+2. no blocking panel or screen is open (`ContextManager.isEmpty`), so the game's native Escape handling stays in control; passive lens legends such as the settler legend are ignored;
 3. the current interface mode is `INTERFACEMODE_UNIT_SELECTED`;
 4. `ContextManager.canOpenPauseMenu()` returns `true`.
 
@@ -58,6 +58,10 @@ Only the `escape-key-fixed.modinfo` file and the `ui/` directory are required.
 [GNU General Public License v3.0 or later](LICENSE)
 
 ## Changelog
+
+### v2.0.1
+
+- Fixed: Escape now deselects settlers while the settler lens legend is open.
 
 ### v2.0.0
 

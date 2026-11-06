@@ -34,8 +34,9 @@
  * Dans les deux cas, on n'agit que si :
  *  - l'action est keyboard-escape terminée ;
  *  - l'événement n'a pas déjà été consommé ;
- *  - aucun panneau ou écran n'est ouvert (le jeu gère Échap
- *    nativement dans les menus) ;
+ *  - aucun panneau ou écran bloquant n'est ouvert (le jeu gère Échap
+ *    nativement dans les menus ; les légendes de lentille passives
+ *    comme celle du colon sont ignorées) ;
  *  - le mode courant est INTERFACEMODE_UNIT_SELECTED ;
  *  - le jeu autorise l'ouverture du menu pause (pas de transition
  *    d'âge, cinématique, diplomatie, etc.).
@@ -58,6 +59,20 @@ function isKeyboardEscape(inputEvent) {
         inputEvent.detail.status === InputActionStatuses.FINISH;
 }
 
+// La lentille du colon pousse "panel-settler-legend" dans le
+// ContextManager. C'est un overlay passif, pas un menu : son propre
+// gestionnaire d'Échap laisse justement passer l'événement quand une
+// unité est sélectionnée au clavier/souris. On doit donc pouvoir
+// désélectionner l'unité même si ce panneau est la cible courante.
+const PASSIVE_LENS_PANELS = new Set(["panel-settler-legend"]);
+
+function hasBlockingScreen() {
+    if (ContextManager.isEmpty) return false;
+    const current = ContextManager.getCurrentTarget();
+    const tagName = current?.tagName?.toLowerCase();
+    return !PASSIVE_LENS_PANELS.has(tagName);
+}
+
 /**
  * Détermine si Échap doit désélectionner l'unité courante.
  */
@@ -75,9 +90,9 @@ function shouldDeselectUnit(inputEvent) {
         return false;
     }
 
-    // Un panneau ou un écran est ouvert : le jeu gère Échap
+    // Un panneau ou un écran bloquant est ouvert : le jeu gère Échap
     // nativement, on ne doit pas lui voler l'événement.
-    if (!ContextManager.isEmpty) return false;
+    if (hasBlockingScreen()) return false;
 
     // Seulement en mode sélection d'unité. Les autres modes
     // (placement, promotion, production, etc.) ont leur propre
