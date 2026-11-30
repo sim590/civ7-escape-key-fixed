@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Mod id="escape-key-fixed" version="2.0.2" xmlns="ModInfo">
+<Mod id="escape-key-fixed" version="2.0.3" xmlns="ModInfo">
 	<Properties>
 		<Name>EscapeKeyFixed</Name>
 		<Description>Pressing Escape deselects the current unit instead of opening the pause menu. Provides the unit deselection action that Civilization VII otherwise lacks; in Civilization VI this was done by left-clicking the map. Menus and panels are handled by the game itself.</Description>
@@ -18,6 +18,16 @@
 			<Actions>
 				<UIScripts>
 					<Item>ui/escape-key-fixed.js</Item>
+				</UIScripts>
+			</Actions>
+		</ActionGroup>
+		<ActionGroup id="escape-ui-shell" scope="shell" criteria="always">
+			<Properties>
+				<LoadOrder>1000</LoadOrder>
+			</Properties>
+			<Actions>
+				<UIScripts>
+					<Item>ui/escape-key-shell.js</Item>
 				</UIScripts>
 			</Actions>
 		</ActionGroup>

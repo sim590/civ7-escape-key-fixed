@@ -18,6 +18,8 @@ The mod uses two complementary mechanisms:
 
 - **ContextManager handler** — Covers the case where no element has focus and the event reaches the engine input handlers.
 
+- **Shell listener** — The age transition screen shown over the main menu is a separate shell document, so a game-scope script cannot see it. A shell-scope listener swallows Escape when the civilization details are closed, preventing the panel from closing and revealing the main menu.
+
 Both use the same guard. Escape only deselects the unit when:
 
 1. the event is a finished `keyboard-escape`;
@@ -58,6 +60,11 @@ Only the `escape-key-fixed.modinfo` file and the `ui/` directory are required.
 [GNU General Public License v3.0 or later](LICENSE)
 
 ## Changelog
+
+### v2.0.3
+
+- Fixed: Escape no longer closes the age transition screen and returns to the main menu. Because the in-game transition screen is not registered in the ContextManager or focused, Escape is now replayed on the screen itself so its native handler can close popups, close civilization details, or move back one step. Escape on the age transition loading screen is ignored instead of closing the current panel.
+- Fixed: the shell age transition screen (shown over the main menu when a game is resumed during an age transition) now ignores Escape when the civilization details are closed, instead of letting Escape close the panel and reveal the main menu.
 
 ### v2.0.2
 

@@ -45,6 +45,15 @@
  *  - le jeu autorise l'ouverture du menu pause (pas de transition
  *    d'âge, cinématique, diplomatie, etc.).
  *
+ * L'écran de transition d'âge (ui-next) gère Échap pour reculer dans
+ * son flux. Le mode d'interface peut encore être UNIT_SELECTED à ce
+ * moment-là, donc le greffon doit explicitement laisser Échap à cet
+ * écran pendant la vue AgeTransition. Sinon, switchToDefault() ferme
+ * tout l'écran de transition et ramène au menu principal. L'écran de
+ * chargement de la transition, lui, n'a aucun gestionnaire
+ * d'annulation : Échap y est avalé pour éviter qu'il ferme le panneau
+ * courant.
+ *
  * Important : l'API utilise maintenant l'énumération InputHandlerState
  * (Active = 0, Handled = 1) et non plus des booléens. Retourner true
  * consomme donc TOUS les événements, ce qui bloquait notamment les
@@ -52,9 +61,10 @@
  */
 
 import { ContextManager } from '/core/ui/context-manager/context-manager.js';
-import { InputHandlerState } from '/core/ui/input/input-support.js';
+import { InputEngineEvent, InputHandlerState } from '/core/ui/input/input-support.js';
 import { InterfaceMode } from '/core/ui/interface-modes/interface-modes.js';
 import { ComponentID } from '/core/ui/utilities/utilities-component-id.js';
+import ViewManager from '/core/ui/views/view-manager.js';
 
 /**
  * Vérifie si l'événement est un keyboard-escape terminé.
@@ -78,6 +88,52 @@ function hasBlockingScreen() {
     return !PASSIVE_LENS_PANELS.has(tagName);
 }
 
+// Pendant une transition d'âge, l'écran de sélection de civilisation
+// (ui-next) gère Échap lui-même : il ferme le popup, ferme les détails
+// ou revient à l'écran précédent du flux. Si le mod appelait
+// switchToDefault() ici, il fermerait tout l'écran de transition et le
+// joueur retomberait sur le menu principal. On laisse donc le jeu
+// gérer Échap tant que la transition d'âge est active.
+const AGE_TRANSITION_VIEW = "AgeTransition";
+const AGE_TRANSITION_SCREEN_SELECTOR = '[data-name="age-transition-screen"]';
+const AGE_TRANSITION_LOAD_SCREEN_SELECTOR = '[data-name="age-transition-load-screen"]';
+const REPLAYED_ESCAPE = Symbol("EscapeKeyFixedReplayedEscape");
+
+function isAgeTransitionActive() {
+    return InterfaceMode.isInInterfaceMode("INTERFACEMODE_AGE_TRANSITION") ||
+        ViewManager.current?.getName?.() === AGE_TRANSITION_VIEW;
+}
+
+function getAgeTransitionScreen() {
+    return document.querySelector(AGE_TRANSITION_SCREEN_SELECTOR);
+}
+
+// L'écran de transition d'âge n'est ni dans le ContextManager ni sous le
+// focus : Échap arrive directement sur window. On renvoie donc l'événement
+// sur le panneau de l'écran pour que son propre gestionnaire fasse
+// « précédent » (fermer le popup, fermer les détails, reculer d'une étape).
+function replayEscapeOnAgeTransitionScreen(inputEvent, screen) {
+    const replay = new InputEngineEvent(
+        inputEvent.detail.name,
+        inputEvent.detail.status,
+        inputEvent.detail.x ?? 0,
+        inputEvent.detail.y ?? 0,
+        false,
+        false);
+    replay[REPLAYED_ESCAPE] = true;
+    screen.dispatchEvent(replay);
+}
+
+// L'écran de chargement de la transition d'âge n'a pas de gestionnaire
+// d'annulation : Échap y fermerait le panneau courant, donc l'écran de
+// transition, et ramènerait au menu principal. On avale l'événement.
+function isAgeTransitionLoadingEscape(inputEvent) {
+    return isKeyboardEscape(inputEvent) &&
+        !inputEvent.defaultPrevented &&
+        isAgeTransitionActive() &&
+        document.querySelector(AGE_TRANSITION_LOAD_SCREEN_SELECTOR) != null;
+}
+
 /**
  * Vérifie les gardes communes aux actions d'annulation avec Échap.
  */
@@ -94,6 +150,9 @@ function isCancellableEscape(inputEvent) {
     if (activeElement instanceof HTMLInputElement || activeElement instanceof HTMLTextAreaElement) {
         return false;
     }
+
+    // Transition d'âge : le jeu gère la navigation dans son écran.
+    if (isAgeTransitionActive()) return false;
 
     // Un panneau ou un écran bloquant est ouvert : le jeu gère Échap
     // nativement, on ne doit pas lui voler l'événement.
@@ -141,6 +200,32 @@ function deselectUnit() {
 // window signifie que l'événement a déjà traversé les gestionnaires
 // du ContextManager ; on laisse alors le jeu faire.
 window.addEventListener("engine-input", (inputEvent) => {
+    if (inputEvent[REPLAYED_ESCAPE]) return;
+
+    // L'écran de chargement de la transition n'a pas de gestionnaire
+    // d'annulation : Échap fermerait le panneau courant.
+    if (isAgeTransitionLoadingEscape(inputEvent)) {
+        inputEvent.stopImmediatePropagation();
+        inputEvent.preventDefault();
+        return;
+    }
+
+    // L'écran de transition d'âge n'est ni dans le ContextManager ni sous
+    // le focus : Échap arrive directement sur window. On le renvoie sur le
+    // panneau pour que son gestionnaire fasse « précédent ».
+    if (isKeyboardEscape(inputEvent) && !inputEvent.defaultPrevented) {
+        const screen = getAgeTransitionScreen();
+        const target = inputEvent.target;
+        const targetIsNode = typeof target?.nodeType === "number";
+        const targetInScreen = target === screen || (targetIsNode && screen?.contains(target));
+        if (screen && !targetInScreen) {
+            inputEvent.stopImmediatePropagation();
+            inputEvent.preventDefault();
+            replayEscapeOnAgeTransitionScreen(inputEvent, screen);
+            return;
+        }
+    }
+
     if (inputEvent.target === window) return;
     if (shouldCancelMoveTo(inputEvent)) {
         inputEvent.stopImmediatePropagation();
@@ -158,6 +243,9 @@ window.addEventListener("engine-input", (inputEvent) => {
 // gestionnaires du ContextManager.
 ContextManager.registerEngineInputHandler({
     handleInput(inputEvent) {
+        if (isAgeTransitionLoadingEscape(inputEvent)) {
+            return InputHandlerState.Handled;
+        }
         if (shouldCancelMoveTo(inputEvent)) {
             cancelMoveTo();
             return InputHandlerState.Handled;
