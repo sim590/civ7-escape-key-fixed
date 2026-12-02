@@ -61,6 +61,11 @@
  * fermeture à PanelMiniMap.closeSubpanels() pour passer par ses
  * bascules et garder leur état synchronisé.
  *
+ * Le sélecteur de route commerciale (lentille du marchand) est aussi
+ * un panneau hérité : il ne gère que « cancel », « sys-menu » et le
+ * clic droit. Échap y ouvrirait le menu pause ; le greffon appelle son
+ * close(), qui rétablit la lentille par défaut.
+ *
  * Important : l'API utilise maintenant l'énumération InputHandlerState
  * (Active = 0, Handled = 1) et non plus des booléens. Retourner true
  * consomme donc TOUS les événements, ce qui bloquait notamment les
@@ -92,6 +97,11 @@ const PASSIVE_LENS_PANELS = new Set(["panel-settler-legend"]);
 // un panneau hérité. Il écoute « cancel » et « sys-menu » au niveau de
 // PanelMiniMap, mais pas « keyboard-escape ».
 const MINIMAP_FILTER_PANEL_TAG = "lens-panel";
+
+// Le sélecteur de route commerciale est aussi un panneau hérité qui
+// écoute « cancel », « sys-menu » et le clic droit, mais pas
+// « keyboard-escape ».
+const TRADE_ROUTE_CHOOSER_TAG = "trade-route-chooser";
 
 // La pile du ContextManager peut contenir des overlays passifs
 // (légendes de lentille) au-dessus du panneau actif. On les ignore
@@ -215,6 +225,23 @@ function closeMinimapFilters() {
     getMinimapFiltersPanel()?.component.closeSubpanels();
 }
 
+function getTradeRouteChooser() {
+    const current = getTopmostScreen();
+    if (current?.tagName?.toLowerCase() !== TRADE_ROUTE_CHOOSER_TAG) return null;
+    if (typeof current.component?.close !== "function") return null;
+    return current;
+}
+
+function shouldCloseTradeRouteChooser(inputEvent) {
+    return isEscapeAllowed(inputEvent) && getTradeRouteChooser() != null;
+}
+
+// close() est le chemin utilisé par l'action manette « cancel » ; il
+// rétablit aussi la lentille par défaut.
+function closeTradeRouteChooser() {
+    getTradeRouteChooser()?.component.close();
+}
+
 /**
  * En mode de sélection de destination, Échap annule le mode et
  * retourne à l'unité sélectionnée.
@@ -284,6 +311,15 @@ window.addEventListener("engine-input", (inputEvent) => {
         return;
     }
 
+    // Le sélecteur de route commerciale ne gère pas Échap nativement :
+    // on le ferme, puis on consomme l'événement.
+    if (shouldCloseTradeRouteChooser(inputEvent)) {
+        inputEvent.stopImmediatePropagation();
+        inputEvent.preventDefault();
+        closeTradeRouteChooser();
+        return;
+    }
+
     if (inputEvent.target === window) return;
     if (shouldCancelMoveTo(inputEvent)) {
         inputEvent.stopImmediatePropagation();
@@ -306,6 +342,10 @@ ContextManager.registerEngineInputHandler({
         }
         if (shouldCloseMinimapFilters(inputEvent)) {
             closeMinimapFilters();
+            return InputHandlerState.Handled;
+        }
+        if (shouldCloseTradeRouteChooser(inputEvent)) {
+            closeTradeRouteChooser();
             return InputHandlerState.Handled;
         }
         if (shouldCancelMoveTo(inputEvent)) {

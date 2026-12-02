@@ -2,7 +2,7 @@
 
 A [Civilization VII](https://store.steampowered.com/app/1295660/) mod that adds a way to deselect the currently selected unit with Escape, instead of opening the pause menu. When a move destination is being selected, Escape cancels the move mode and returns to the selected unit. In Civilization VI, Escape was used to close submenus, while units were deselected with a left-click on the map. Civilization VII no longer provides a unit deselection action, so this mod maps it to Escape.
 
-As of Civilization VII 1.5.0, the game handles Escape natively in panels, menus, and placement modes. This mod handles unit deselection, cancelling move destination selection, and closing the mini-map filter menu.
+As of Civilization VII 1.5.0, the game handles Escape natively in panels, menus, and placement modes. This mod handles unit deselection, cancelling move destination selection, closing the mini-map filter menu, and closing the trade route chooser.
 
 [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3700086996)
 
@@ -21,6 +21,8 @@ The mod uses complementary mechanisms:
 - **Shell listener** — The age transition screen shown over the main menu is a separate shell document, so a game-scope script cannot see it. A shell-scope listener swallows Escape when the civilization details are closed, preventing the panel from closing and revealing the main menu.
 
 - **Mini-map filter menu** — The filter menu next to the mini-map (lenses and decorations) is a legacy panel that only reacts to the controller cancel action, not to `keyboard-escape`. The mod closes it through the mini-map's own toggle methods so its internal state stays in sync.
+
+- **Trade route chooser** — The route selector shown for a selected merchant is another legacy panel that only reacts to `cancel`, `sys-menu`, and right-click. The mod calls its `close()` method, which also restores the default lens.
 
 The unit deselection mechanisms use the same guard. Escape only deselects the unit when:
 
@@ -62,6 +64,10 @@ Only the `escape-key-fixed.modinfo` file and the `ui/` directory are required.
 [GNU General Public License v3.0 or later](LICENSE)
 
 ## Changelog
+
+### v2.0.5
+
+- Fixed: Escape now closes the trade route chooser shown for a selected merchant. That panel only handled the controller cancel action and right-click, so Escape used to open the pause menu instead.
 
 ### v2.0.4
 
