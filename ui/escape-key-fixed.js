@@ -54,6 +54,13 @@
  * d'annulation : Échap y est avalé pour éviter qu'il ferme le panneau
  * courant.
  *
+ * Le menu de filtres de la mini-carte (« Filtres ») est le panneau
+ * hérité lens-panel. Il ne gère que l'action manette « cancel », pas
+ * « keyboard-escape ». Sans cas particulier, Échap ouvrirait le menu
+ * pause au lieu de fermer les filtres. Le greffon délègue donc la
+ * fermeture à PanelMiniMap.closeSubpanels() pour passer par ses
+ * bascules et garder leur état synchronisé.
+ *
  * Important : l'API utilise maintenant l'énumération InputHandlerState
  * (Active = 0, Handled = 1) et non plus des booléens. Retourner true
  * consomme donc TOUS les événements, ce qui bloquait notamment les
@@ -81,11 +88,26 @@ function isKeyboardEscape(inputEvent) {
 // désélectionner l'unité même si ce panneau est la cible courante.
 const PASSIVE_LENS_PANELS = new Set(["panel-settler-legend"]);
 
+// Le menu de filtres de la mini-carte (lentilles et décorations) est
+// un panneau hérité. Il écoute « cancel » et « sys-menu » au niveau de
+// PanelMiniMap, mais pas « keyboard-escape ».
+const MINIMAP_FILTER_PANEL_TAG = "lens-panel";
+
+// La pile du ContextManager peut contenir des overlays passifs
+// (légendes de lentille) au-dessus du panneau actif. On les ignore
+// pour trouver le premier écran réellement actif.
+function getTopmostScreen() {
+    for (const screen of ContextManager.screens ?? []) {
+        if (!PASSIVE_LENS_PANELS.has(screen?.tagName?.toLowerCase())) {
+            return screen;
+        }
+    }
+    return null;
+}
+
 function hasBlockingScreen() {
     if (ContextManager.isEmpty) return false;
-    const current = ContextManager.getCurrentTarget();
-    const tagName = current?.tagName?.toLowerCase();
-    return !PASSIVE_LENS_PANELS.has(tagName);
+    return getTopmostScreen() != null;
 }
 
 // Pendant une transition d'âge, l'écran de sélection de civilisation
@@ -135,9 +157,9 @@ function isAgeTransitionLoadingEscape(inputEvent) {
 }
 
 /**
- * Vérifie les gardes communes aux actions d'annulation avec Échap.
+ * Vérifie les gardes communes à toute action d'annulation avec Échap.
  */
-function isCancellableEscape(inputEvent) {
+function isEscapeAllowed(inputEvent) {
     if (!isKeyboardEscape(inputEvent)) return false;
 
     // Un autre gestionnaire (p. ex. une infobulle verrouillée) a déjà
@@ -154,16 +176,43 @@ function isCancellableEscape(inputEvent) {
     // Transition d'âge : le jeu gère la navigation dans son écran.
     if (isAgeTransitionActive()) return false;
 
-    // Un panneau ou un écran bloquant est ouvert : le jeu gère Échap
-    // nativement, on ne doit pas lui voler l'événement.
-    if (hasBlockingScreen()) return false;
-
     // Pendant une transition d'âge, une cinématique ou une
     // diplomatie, le jeu bloque déjà le menu pause et gère Échap
     // lui-même. On ne doit pas court-circuiter ce comportement.
     if (!ContextManager.canOpenPauseMenu()) return false;
 
     return true;
+}
+
+/**
+ * Vérifie les gardes communes aux actions d'annulation avec Échap.
+ */
+function isCancellableEscape(inputEvent) {
+    if (!isEscapeAllowed(inputEvent)) return false;
+
+    // Un panneau ou un écran bloquant est ouvert : le jeu gère Échap
+    // nativement, on ne doit pas lui voler l'événement.
+    if (hasBlockingScreen()) return false;
+
+    return true;
+}
+
+function getMinimapFiltersPanel() {
+    const current = getTopmostScreen();
+    if (current?.tagName?.toLowerCase() !== MINIMAP_FILTER_PANEL_TAG) return null;
+    const miniMap = current.closest?.("panel-mini-map");
+    if (typeof miniMap?.component?.closeSubpanels !== "function") return null;
+    return miniMap;
+}
+
+function shouldCloseMinimapFilters(inputEvent) {
+    return isEscapeAllowed(inputEvent) && getMinimapFiltersPanel() != null;
+}
+
+// On délègue à closeSubpanels() plutôt qu'à panel.close() pour passer
+// par les bascules de la mini-carte et garder lensPanelState synchronisé.
+function closeMinimapFilters() {
+    getMinimapFiltersPanel()?.component.closeSubpanels();
 }
 
 /**
@@ -226,6 +275,15 @@ window.addEventListener("engine-input", (inputEvent) => {
         }
     }
 
+    // Le menu de filtres de la mini-carte ne gère pas Échap nativement :
+    // on le ferme via la mini-carte, puis on consomme l'événement.
+    if (shouldCloseMinimapFilters(inputEvent)) {
+        inputEvent.stopImmediatePropagation();
+        inputEvent.preventDefault();
+        closeMinimapFilters();
+        return;
+    }
+
     if (inputEvent.target === window) return;
     if (shouldCancelMoveTo(inputEvent)) {
         inputEvent.stopImmediatePropagation();
@@ -244,6 +302,10 @@ window.addEventListener("engine-input", (inputEvent) => {
 ContextManager.registerEngineInputHandler({
     handleInput(inputEvent) {
         if (isAgeTransitionLoadingEscape(inputEvent)) {
+            return InputHandlerState.Handled;
+        }
+        if (shouldCloseMinimapFilters(inputEvent)) {
+            closeMinimapFilters();
             return InputHandlerState.Handled;
         }
         if (shouldCancelMoveTo(inputEvent)) {
