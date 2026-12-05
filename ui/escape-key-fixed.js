@@ -66,6 +66,16 @@
  * clic droit. Échap y ouvrirait le menu pause ; le greffon appelle son
  * close(), qui rétablit la lentille par défaut.
  *
+ * L'écran d'attributs de dirigeant (screen-attribute-trees) est un autre
+ * panneau hérité : il ne ferme Échap que par un écouteur window. Or
+ * root-game.js a enregistré son propre écouteur window avant lui, donc
+ * quand le menu pause peut s'ouvrir, root-game ouvre le menu pause avant
+ * que l'écran ait la chance de se fermer. C'est le cas lorsque l'écran
+ * est ouvert directement avec le bouton d'attributs du portrait du
+ * dirigeant, dans la vue monde. Ouvert depuis la page du dirigeant, la
+ * vue Diplomacy rend canOpenPauseMenu() faux et la fermeture native
+ * fonctionne. Le greffon ferme donc lui-même cet écran.
+ *
  * Important : l'API utilise maintenant l'énumération InputHandlerState
  * (Active = 0, Handled = 1) et non plus des booléens. Retourner true
  * consomme donc TOUS les événements, ce qui bloquait notamment les
@@ -102,6 +112,18 @@ const MINIMAP_FILTER_PANEL_TAG = "lens-panel";
 // écoute « cancel », « sys-menu » et le clic droit, mais pas
 // « keyboard-escape ».
 const TRADE_ROUTE_CHOOSER_TAG = "trade-route-chooser";
+
+// L'écran d'attributs de dirigeant est un panneau hérité qui ne ferme
+// Échap que par un écouteur window. Comme root-game.js a enregistré son
+// écouteur window avant lui, le menu pause s'ouvre en premier lorsque
+// canOpenPauseMenu() est vrai (écran ouvert directement depuis le
+// portrait du dirigeant, hors vue Diplomacy).
+const ATTRIBUTE_TREES_SCREEN_TAG = "screen-attribute-trees";
+
+// Le menu pause est une vue, pas un écran du ContextManager. L'écran
+// d'attributs peut rester dans la pile derrière lui ; Échap doit alors
+// fermer le menu pause, pas l'écran caché.
+const PAUSE_MENU_VIEW = "PauseMenu";
 
 // La pile du ContextManager peut contenir des overlays passifs
 // (légendes de lentille) au-dessus du panneau actif. On les ignore
@@ -242,6 +264,28 @@ function closeTradeRouteChooser() {
     getTradeRouteChooser()?.component.close();
 }
 
+function getAttributeTreesScreen() {
+    const current = getTopmostScreen();
+    if (current?.tagName?.toLowerCase() !== ATTRIBUTE_TREES_SCREEN_TAG) return null;
+    if (typeof current.component?.close !== "function") return null;
+    return current;
+}
+
+function isPauseMenuActive() {
+    return ViewManager.current?.getName?.() === PAUSE_MENU_VIEW;
+}
+
+function shouldCloseAttributeTrees(inputEvent) {
+    return isEscapeAllowed(inputEvent) && !isPauseMenuActive() && getAttributeTreesScreen() != null;
+}
+
+// close() est le chemin utilisé par l'écouteur window natif de l'écran ;
+// il réinitialise aussi l'attribut actif et envoie la requête
+// CONSIDER_ASSIGN_ATTRIBUTE.
+function closeAttributeTrees() {
+    getAttributeTreesScreen()?.component.close();
+}
+
 /**
  * En mode de sélection de destination, Échap annule le mode et
  * retourne à l'unité sélectionnée.
@@ -320,6 +364,17 @@ window.addEventListener("engine-input", (inputEvent) => {
         return;
     }
 
+    // L'écran d'attributs de dirigeant se ferme normalement via son
+    // écouteur window, mais root-game.js passe avant lui et ouvre le menu
+    // pause quand c'est permis. On le ferme avant que root-game ne voie
+    // l'événement.
+    if (shouldCloseAttributeTrees(inputEvent)) {
+        inputEvent.stopImmediatePropagation();
+        inputEvent.preventDefault();
+        closeAttributeTrees();
+        return;
+    }
+
     if (inputEvent.target === window) return;
     if (shouldCancelMoveTo(inputEvent)) {
         inputEvent.stopImmediatePropagation();
@@ -346,6 +401,10 @@ ContextManager.registerEngineInputHandler({
         }
         if (shouldCloseTradeRouteChooser(inputEvent)) {
             closeTradeRouteChooser();
+            return InputHandlerState.Handled;
+        }
+        if (shouldCloseAttributeTrees(inputEvent)) {
+            closeAttributeTrees();
             return InputHandlerState.Handled;
         }
         if (shouldCancelMoveTo(inputEvent)) {
