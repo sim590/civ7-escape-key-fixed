@@ -67,6 +67,10 @@ Only the `escape-key-fixed.modinfo` file and the `ui/` directory are required.
 
 ## Changelog
 
+### v2.0.5
+
+- Fixed: Escape now closes the leader attributes screen when it is opened directly from the attribute button on the leader portrait. Previously, the pause menu opened instead because the game's pause listener ran before the screen's own Escape handler.
+
 ### v2.0.4
 
 - Fixed: Escape now closes the mini-map filter menu (lenses and decorations). That panel only handled the controller cancel action, so Escape used to open the pause menu instead.

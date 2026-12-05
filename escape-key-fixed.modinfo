@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Mod id="escape-key-fixed" version="2.0.4" xmlns="ModInfo">
+<Mod id="escape-key-fixed" version="2.0.5" xmlns="ModInfo">
 	<Properties>
 		<Name>EscapeKeyFixed</Name>
-		<Description>Pressing Escape deselects the current unit instead of opening the pause menu. Provides the unit deselection action that Civilization VII otherwise lacks; in Civilization VI this was done by left-clicking the map. Menus and panels are handled by the game itself, except the mini-map filter menu and the trade route chooser, which this mod closes with Escape.</Description>
+		<Description>Pressing Escape deselects the current unit instead of opening the pause menu. Provides the unit deselection action that Civilization VII otherwise lacks; in Civilization VI this was done by left-clicking the map. Menus and panels are handled by the game itself, except the mini-map filter menu, the trade route chooser, and the leader attributes screen, which this mod closes with Escape.</Description>
 		<Authors>simon</Authors>
 		<AffectsSavedGames>0</AffectsSavedGames>
 	</Properties>
